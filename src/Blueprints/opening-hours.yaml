@@ -86,6 +86,9 @@ tabs:
                   field:
                     type: grid
                     display: statamic-opening-hours::opening-hours.section.hours.title
+                    validate:
+                      - required
+                      - 'min:1'
                     fields:
                       -
                         handle: description
