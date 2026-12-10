@@ -84,6 +84,58 @@ class OpeningHoursControllerTest extends TestCase
         $this->assertFalse($this->savedSection()->data()->has('booking_link'));
     }
 
+    /**
+     * Save a form submission the way the store action does, through the
+     * blueprint's field processing, without its request validation.
+     */
+    private function saveSubmission(array $submission): void
+    {
+        $controller = new OpeningHoursController;
+
+        $values = $controller->getBlueprint()->fields()
+            ->addValues($submission)
+            ->process()
+            ->values()
+            ->toArray();
+
+        $controller->putData($values);
+    }
+
+    private function submittedSection(array $fields): array
+    {
+        return array_merge([
+            'type' => 'section',
+            'enabled' => true,
+            'title' => 'Beezantium',
+            'slug' => 'beezantium',
+            'hours' => [['description' => 'Mo-Su 09:30-15:00']],
+        ], $fields);
+    }
+
+    /** @test */
+    public function a_booking_link_cleared_in_the_form_is_removed_from_the_entry()
+    {
+        $this->saveSubmission([
+            'is_closed' => false,
+            'sections' => [$this->submittedSection(['booking_link' => ''])],
+        ]);
+
+        $this->assertFalse($this->savedSection()->data()->has('booking_link'));
+    }
+
+    /** @test */
+    public function a_section_toggled_open_keeps_is_closed_set_to_false()
+    {
+        $this->savedSection()->set('is_closed', true)->save();
+
+        $this->saveSubmission([
+            'is_closed' => false,
+            'sections' => [$this->submittedSection(['is_closed' => false])],
+        ]);
+
+        $this->assertFalse($this->savedSection()->get('is_closed'));
+    }
+
     /** @test */
     public function entry_data_outside_the_blueprint_is_kept()
     {

@@ -71,7 +71,7 @@ class OpeningHoursController
      */
     private function sectionFieldHandles(): array
     {
-        $sets = $this->getBlueprint()->field('sections')->config()['sets'] ?? [];
+        $sets = $this->getBlueprint()->field('sections')->fieldtype()->flattenedSetsConfig();
 
         return collect($sets)
             ->flatMap(fn ($set) => $set['fields'] ?? [])
@@ -90,6 +90,8 @@ class OpeningHoursController
         if (!Collection::find('opening-hours')) {
           Collection::make('opening-hours')->save();
         }
+        $sectionFieldHandles = $this->sectionFieldHandles();
+
         try {
           foreach ($data["sections"] as $index => $section) {
             $entry = Entry::query()->where('collection', 'opening-hours')->where('slug', $section["slug"])->first();
@@ -98,7 +100,7 @@ class OpeningHoursController
               unset($section["id"]);
               // Statamic drops cleared fields from replicator rows, so a
               // section field missing from the submission was cleared.
-              foreach ($this->sectionFieldHandles() as $handle) {
+              foreach ($sectionFieldHandles as $handle) {
                 if (!isset($section[$handle])) {
                   $entry->remove($handle);
                 }
