@@ -65,6 +65,24 @@ class OpeningHoursController
         return OpeningHoursBlueprint::get();
     }
 
+    /**
+     * Handles of the fields a section row can hold, except its slug,
+     * which identifies the entry and must never be removed.
+     */
+    private function sectionFieldHandles(): array
+    {
+        $sets = $this->getBlueprint()->field('sections')->fieldtype()->flattenedSetsConfig();
+
+        return collect($sets)
+            ->flatMap(fn ($set) => $set['fields'] ?? [])
+            ->pluck('handle')
+            ->filter()
+            ->reject(fn ($handle) => $handle === 'slug')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public function putData($data)
     {
         $site = Site::selected(); // Get the site handle
@@ -72,14 +90,25 @@ class OpeningHoursController
         if (!Collection::find('opening-hours')) {
           Collection::make('opening-hours')->save();
         }
+        $sectionFieldHandles = $this->sectionFieldHandles();
+
         try {
           foreach ($data["sections"] as $index => $section) {
             $entry = Entry::query()->where('collection', 'opening-hours')->where('slug', $section["slug"])->first();
             if ($entry) {
               // Force no update to ID.
               unset($section["id"]);
+              // Statamic drops cleared fields from replicator rows, so a
+              // section field missing from the submission was cleared.
+              foreach ($sectionFieldHandles as $handle) {
+                if (!isset($section[$handle])) {
+                  $entry->remove($handle);
+                }
+              }
               foreach ($section as $dataKey => $dataValue) {
-                $entry->set($dataKey, $dataValue);
+                if ($dataValue !== null) {
+                  $entry->set($dataKey, $dataValue);
+                }
               }
             } else {
               $entry = Entry::make()
